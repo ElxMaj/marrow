@@ -1,0 +1,43 @@
+# The private repository ElxMaj/TypeToSurvive-unity never receives GitHub
+# schedule events. This public repository's schedules do fire, so this
+# workflow lives here as a timer: it starts the leaderboard sync there
+# with workflow_dispatch.
+name: "Type to Survive leaderboard timer"
+
+on:
+  schedule:
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Start the Steam leaderboard sync
+        env:
+          TTS_DISPATCH_TOKEN: ${{ secrets.TTS_DISPATCH_TOKEN }}
+        shell: bash
+        run: |
+          if [[ -z "${TTS_DISPATCH_TOKEN}" ]]; then
+            echo "TTS_DISPATCH_TOKEN is empty. Add that repository secret before this timer can start the sync."
+            exit 1
+          fi
+
+          url="https://api.github.com/repos/ElxMaj/TypeToSurvive-unity/actions/workflows/steam-leaderboard-sync.yml/dispatches"
+
+          post() {
+            curl --fail-with-body --silent --show-error \
+              --request POST \
+              --url "${url}" \
+              --header "Authorization: Bearer ${TTS_DISPATCH_TOKEN}" \
+              --header "Accept: application/vnd.github+json" \
+              --header "X-GitHub-Api-Version: 2022-11-28" \
+              --header "Content-Type: application/json" \
+              --data "$1"
+          }
+
+          post '{"ref":"main","inputs":{"apply":true,"boards":"game","backfill":false}}'
+          post '{"ref":"main","inputs":{"apply":true,"boards":"demo","backfill":false}}'
